@@ -12,4 +12,4 @@ environment:
     TRITON_CACHE_DIR: "/workspace/alpamayo2-compile/triton_cache_tuning/default"
   unset: []
 process:
-  numa: true
+  numa: false
