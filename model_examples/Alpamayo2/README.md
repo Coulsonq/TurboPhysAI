@@ -11,6 +11,10 @@
 
 TurboPhysAI 的优化基于 Alpamayo2 官方训练配方仓库 [alpamayo-recipes](https://github.com/NVlabs/alpamayo-recipes) commit `622f9d23ff9e4961ba8c6aac71367776cdf6b016` 接入，模型源码仓库 [alpamayo2](https://github.com/NVlabs/alpamayo2) 固定为 commit `9596749e33552468f3ae70da8c237bdd0401e59a`。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
 
+官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8，并关闭 DataLoader 锁页内存。
+
+Stage 2 默认使用发布模型的 VLM 权重。按官方流程衔接两阶段训练时，请将 `STAGE1_VLM_CHECKPOINT` 指向 Stage 1 的 checkpoint 目录。
+
 ## 3. 构建训练环境
 
 ### 3.1 创建容器并安装 TurboPhysAI

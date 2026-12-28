@@ -58,10 +58,6 @@ BF16_COMMUNICATION = group(
     wrap(
         target="accelerate.utils.dataclasses.DeepSpeedPlugin.set_mixed_precision",
         replacement="turbo_physai.optimizations.models.alpamayo2.bf16_communication.bf16_communication_wrapper",
-        runtime_condition=(
-            "turbo_physai.optimizations.models.alpamayo2.bf16_communication.use_bf16_communication"
-            if IS_STAGE1 else None
-        ),
     ),
 )
 
