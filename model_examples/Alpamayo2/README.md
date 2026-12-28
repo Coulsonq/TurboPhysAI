@@ -179,7 +179,6 @@ turbo-physai run --model alpamayo2 \
   --set ALPAMAYO2_STAGE=2 \
   --set TORCH_BLAS_PREFER_HIPBLASLT=1 \
   --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage2/schedules \
-  --disable-group alpamayo2.moment_offload \
   --disable-numa \
   --log-report \
   -- \
