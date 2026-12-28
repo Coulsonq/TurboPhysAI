@@ -108,16 +108,10 @@ python3 scripts/download_pai.py \
 
 如果显存不足，在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，启用完整重计算以减少显存占用。
 
-Stage 1 可选用 `alpamayo2.moment_offload` 将两份 FP32 动量存入主机锁页内存，fused AdamW 仍在 HCU 上更新。该组默认关闭，使用 `zero3.json`，可独立于编译和重计算开启。每卡最多卸载 `offload_mib: 30794` MiB，使用两块 `block_mib: 128` MiB 的显存缓冲。八卡满额卸载需约 241 GiB 主机锁页内存。
-
-在 [recipe.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/recipe.yaml) 中将该组设为 `enabled: true`，执行以下命令，并在下方 `turbo-physai run` 的 `--` 前添加 `--optimization-config /tmp/alpamayo2-moments.yaml`。
+Stage 1 默认启用 AdamW 动量卸载，每卡最多将 30.07 GiB 动量存入主机锁页内存，优化器更新仍在 HCU 上执行。八卡满额卸载约需 241 GiB 主机锁页内存。显存充足时，在下方 `--disable-numa` 前添加：
 
 ```bash
-turbo-physai optimization generate \
-  --recipe /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/recipe.yaml \
-  --repo /workspace/alpamayo-recipes \
-  --commit 622f9d23ff9e4961ba8c6aac71367776cdf6b016 \
-  --output /tmp/alpamayo2-moments.yaml --force
+  --disable-group alpamayo2.moment_offload \
 ```
 
 使用标准 ZeRO-3 checkpoint 保存优化器状态。续训时保持卡数和子组划分一致，可调整卸载量或关闭该组。
@@ -185,6 +179,7 @@ turbo-physai run --model alpamayo2 \
   --set ALPAMAYO2_STAGE=2 \
   --set TORCH_BLAS_PREFER_HIPBLASLT=1 \
   --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage2/schedules \
+  --disable-group alpamayo2.moment_offload \
   --disable-numa \
   --log-report \
   -- \

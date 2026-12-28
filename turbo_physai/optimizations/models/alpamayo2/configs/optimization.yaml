@@ -242,11 +242,29 @@ optimization_groups:
       - ast-v1:e967ae75be75fcd5f331f6771f105d6bdcf6c4bfb52a0b1da1f5edca2a5d7d8a
   accuracy_only: false
 - id: alpamayo2.moment_offload
-  enabled: false
+  enabled: true
   options:
     block_mib: 128
     offload_mib: 30794
-  trust: {}
+  trust:
+    source_hashes:
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.initialize_optimizer_states:
+      - source-v1:e7929e87483515f88cbf98551c0d6928a309efea7802e545f22752763912abf0
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._optimizer_step:
+      - source-v1:6dfdd6bce10e923823431634a34784102df55f1967a667ef9c079d0bb46807d7
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_state_dict:
+      - source-v1:9a67500b2f2c4a7a30cfb97ba0045ff6390179b238c7bd967bce96717baa96d5
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_load_state_dict:
+      - source-v1:4e33833d717fd28b6ca98b8947dffed0b1d57f3df0640ea4f40813cba8ffb603
+    ast_hashes:
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.initialize_optimizer_states:
+      - ast-v1:080faba1a7aef2f866f787144f9b2b405fb398a7f4f1b7995d392ae0f7019887
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._optimizer_step:
+      - ast-v1:4d5323d0caaa1faede9252ebd349341390a65fbd6fab6eaa51ff30f4bfe12ed6
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_state_dict:
+      - ast-v1:e28ad97b72d99dcf42e876a2c5a90c1dbacde373ad5e92c21d81d431c2dd0248
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_load_state_dict:
+      - ast-v1:62dd817261bfb6141b1337842dcbe27fc3a5466f0ac07f692bdb1f8d3bb7b1b3
   accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.catalog

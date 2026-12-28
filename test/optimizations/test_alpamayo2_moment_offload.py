@@ -11,10 +11,10 @@ from turbo_physai.engine.config import load_optimization_config, resolve_optimiz
 from turbo_physai.engine.definitions.registry import default_registry
 
 
-def test_opt_in_and_independent():
+def test_enabled_by_default_and_independent():
     config = load_optimization_config(resolve_optimization_config_path(model="alpamayo2"))
     entry = next(g for g in config.optimization_groups if g.id == "alpamayo2.moment_offload")
-    assert not entry.enabled
+    assert entry.enabled
     assert not default_registry.get_group(entry.id).depends_on
 
 
