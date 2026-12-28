@@ -114,7 +114,7 @@ python3 scripts/download_pai.py \
 | 显存不足 | `--disable-group alpamayo2.reduce_recompute \` | 完整重计算 | 部分卸载到主机内存 |
 | 显存充足 | `--disable-group alpamayo2.moment_offload \` | 减少重计算 | 全部保留在 HCU |
 
-启用动量卸载时，每卡最多占用 30.07 GiB 主机锁页内存，八卡合计约 241 GiB。2
+启用动量卸载时，八卡约占用 241 GiB的主机内存。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
