@@ -33,6 +33,23 @@ FLASH_ATTENTION = group(
         target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.__init__",
         replacement="turbo_physai.optimizations.models.alpamayo2.flash_attention.flash_attention_wrapper",
     ),
+    wrap(
+        target="transformers.modeling_flash_attention_utils._flash_attention_forward",
+        aliases=("transformers.integrations.flash_attention._flash_attention_forward",),
+        replacement="turbo_physai.optimizations.models.alpamayo2.flash_attention.flash_metadata_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.flash_attention.flash_metadata_condition",
+    ),
+)
+
+
+SEGMENTED_FA2 = group(
+    "alpamayo2.segmented_fa2",
+    wrap(
+        target="transformers.models.qwen3_vl.modeling_qwen3_vl.Qwen3VLModel.forward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.segmented_fa2.vlm_forward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.segmented_fa2.supports_segmentation",
+    ),
+    depends_on=("alpamayo2.flash_attention",),
 )
 
 
@@ -49,39 +66,8 @@ BF16_COMMUNICATION = group(
 )
 
 
-CPU_ADAM_COMPAT = group(
-    "alpamayo2.cpu_adam_compat",
-    wrap(
-        target="cpuinfo.cpuinfo.get_cpu_info",
-        aliases=("cpuinfo.get_cpu_info", "deepspeed.ops.adam.cpu_adam.get_cpu_info"),
-        replacement="turbo_physai.optimizations.models.alpamayo2.cpu_adam_compat.cpu_info_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
-    ),
-)
-
-
 ZERO3_MODULE_COMPILE = group(
     "alpamayo2.zero3_module_compile",
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._setup_for_real_optimizer",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_setup_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_main.cpu_offload_condition",
-    ),
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._get_norm_groups",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_norm_groups_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_main.cpu_offload_condition",
-    ),
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_prepare_sub_group_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_main.cpu_offload_condition",
-    ),
-    wrap(
-        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads",
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_main.offload_unscale_clip_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_main.cpu_offload_condition",
-    ),
     wrap(
         target="deepspeed.compile.patch_fake_tensor.patch_fake_tensor",
         replacement="turbo_physai.optimizations.models.alpamayo2.compile_compat.skip_native_patch_wrapper",
@@ -154,12 +140,6 @@ ZERO3_MODULE_COMPILE = group(
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_prepare.flash_import_condition",
     ),
     wrap(
-        target="transformers.modeling_flash_attention_utils._flash_attention_forward",
-        aliases=("transformers.integrations.flash_attention._flash_attention_forward",),
-        replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.flash_metadata_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_prepare.flash_metadata_condition",
-    ),
-    wrap(
         target="torch.nn.modules.sparse.Embedding.forward",
         replacement="turbo_physai.optimizations.models.alpamayo2.compile_prepare.parameter_forward_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.compile_prepare.parameter_condition",
@@ -216,6 +196,31 @@ LM_HEAD = group(
 )
 
 
+MOMENT_OFFLOAD = group(
+    "alpamayo2.moment_offload",
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.initialize_optimizer_states",
+        replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.initialize_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._optimizer_step",
+        replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.step_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_state_dict",
+        replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.save_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_load_state_dict",
+        replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.load_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+)
+
+
 REDUCE_RECOMPUTE = group(
     "alpamayo2.reduce_recompute",
     wrap(
@@ -228,12 +233,21 @@ REDUCE_RECOMPUTE = group(
 
 GEMM_LAYOUT = group(
     "alpamayo2.gemm_layout",
+    replace(
+        target="deepspeed.runtime.zero.linear.LinearFunctionForZeroStage3.forward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.gemm_layout.projection_forward",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.gemm_layout.projection_condition",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.linear.LinearFunctionForZeroStage3.backward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.gemm_layout.head_backward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.gemm_layout.head_backward_condition",
+    ),
     wrap(
         target="deepspeed.compile.inductor._patch_deepcompile_aot_kwargs",
         replacement="turbo_physai.optimizations.models.alpamayo2.gemm_layout.compiler_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.gemm_layout.single_sample_condition",
     ),
-    depends_on=("alpamayo2.zero3_module_compile",),
 )
 
 
@@ -250,9 +264,14 @@ FUSED_ROPE = group(
 KV_PACING = group(
     "alpamayo2.kv_pacing",
     wrap(
+        target="deepspeed.runtime.zero.linear.zero3_linear_wrap",
+        aliases=("deepspeed.runtime.zero.partition_parameters.zero3_linear_wrap",),
+        replacement="turbo_physai.optimizations.models.alpamayo2.kv_pacing.linear_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.kv_pacing.linear_condition",
+    ),
+    wrap(
         target="deepspeed.compile.inductor.patch_compiler",
         replacement="turbo_physai.optimizations.models.alpamayo2.kv_pacing.compiler_wrapper",
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.kv_pacing.zero3_condition",
     ),
-    depends_on=("alpamayo2.zero3_module_compile",),
 )

@@ -6,6 +6,7 @@
 from functools import wraps
 
 import torch
+from torch.utils._python_dispatch import TorchDispatchMode
 
 from . import stage1_condition
 
@@ -30,6 +31,53 @@ def _layout_mm(a, b):
 
 _lib.impl("alpamayo2_layout_mm", _layout_mm, "CUDA")
 _lib.impl("alpamayo2_layout_mm", lambda a, b: a.new_empty((a.shape[0], b.shape[1])), "Meta")
+
+
+# DeepCompile restores native F.linear. Only eager ZeRO-3 uses this autograd function.
+@stage1_condition
+def projection_condition(input, weight, bias=None):
+    return (
+        bias is None and input.ndim == 3 and input.shape[0] == 1
+        and input.shape[1] in range(5120, 6145, 128)
+        and input.is_cuda and input.device == weight.device
+        and input.dtype == weight.dtype == torch.bfloat16 and weight.is_contiguous()
+        and (weight.shape == (5120, 25600) or (weight.shape == (1024, 5120) and input.shape[1] != 5376))
+        and not torch.compiler.is_compiling()
+    )
+
+
+def projection_forward(input, weight, bias=None):
+    # Keep the original weight in ZeRO's setup_context, never the temporary copy.
+    return _layout_mm(input[0], weight.t()).unsqueeze(0)
+
+
+@stage1_condition
+def head_backward_condition(ctx, grad_output):
+    return (
+        grad_output.ndim == 3 and grad_output.shape[0] == 1 and grad_output.shape[2] == 155776
+        and 128 <= grad_output.shape[1] <= 160 and grad_output.is_cuda
+        and grad_output.dtype == torch.bfloat16 and ctx.needs_input_grad[1]
+        and not torch.compiler.is_compiling()
+    )
+
+
+class _HeadWeightLayout(TorchDispatchMode):
+    """Pack only dW's left operand, preserving ZeRO gather/release and the input gradient."""
+
+    def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+        if func is torch.ops.aten.mm.default:
+            a, b = args
+            if a.shape[0] == 155776 and a.stride(0) == 1 and b.shape[1] == 5120:
+                return _layout_mm(a, b)
+        return func(*args, **(kwargs or {}))
+
+
+def head_backward_wrapper(original, options):
+    @wraps(original)
+    def wrapped(ctx, grad_output):
+        with _HeadWeightLayout():
+            return original(ctx, grad_output)
+    return wrapped
 
 
 def _rewrite(gm, bwd):

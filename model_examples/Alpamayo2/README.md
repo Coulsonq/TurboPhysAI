@@ -106,10 +106,21 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-如果显存不足，建议同时进行以下两项调整。两项调整都会降低训练吞吐。
+如果显存不足，在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，启用完整重计算以减少显存占用。
 
-- **禁用减少重计算的优化项**。在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，减少显存占用。
-- **启用 CPU offload**。把启动脚本中的 `trainer.deepspeed` 值改为 `configs/deepspeed/zero3_optimizer_offload.json`。将优化器更新转移到 CPU 上执行，减少显存占用。
+Stage 1 可选用 `alpamayo2.moment_offload` 将两份 FP32 动量存入主机锁页内存，fused AdamW 仍在 HCU 上更新。该组默认关闭，使用 `zero3.json`，可独立于编译和重计算开启。每卡最多卸载 `offload_mib: 30794` MiB，使用两块 `block_mib: 128` MiB 的显存缓冲。八卡满额卸载需约 241 GiB 主机锁页内存。
+
+在 [recipe.yaml](../../turbo_physai/optimizations/models/alpamayo2/configs/recipe.yaml) 中将该组设为 `enabled: true`，执行以下命令，并在下方 `turbo-physai run` 的 `--` 前添加 `--optimization-config /tmp/alpamayo2-moments.yaml`。
+
+```bash
+turbo-physai optimization generate \
+  --recipe /workspace/TurboPhysAI/turbo_physai/optimizations/models/alpamayo2/configs/recipe.yaml \
+  --repo /workspace/alpamayo-recipes \
+  --commit 622f9d23ff9e4961ba8c6aac71367776cdf6b016 \
+  --output /tmp/alpamayo2-moments.yaml --force
+```
+
+使用标准 ZeRO-3 checkpoint 保存优化器状态。续训时保持卡数和子组划分一致，可调整卸载量或关闭该组。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -202,7 +213,9 @@ turbo-physai run --model alpamayo2 \
 
 两个阶段共用一套配置。`ALPAMAYO2_STAGE=1` 对应 VLM 四区域编译，`ALPAMAYO2_STAGE=2` 对应动作专家训练的六区域编译。
 
-Stage 1 在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.zero3_module_compile` 可关闭编译。`alpamayo2.reduce_recompute` 和 `alpamayo2.fused_rope` 仍可独立开关。
+Stage 1 在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.zero3_module_compile` 可关闭编译。`alpamayo2.reduce_recompute` 和 `alpamayo2.fused_rope` 仍可独立开关。使用 ZeRO-3 默认的 `memory_efficient_linear=true` 时，BF16 训练还可独立启用 `alpamayo2.gemm_layout`（仅每卡 BS=1）和 `alpamayo2.kv_pacing`（支持每卡多样本）。
+
+两个阶段的 VLM 默认启用分段变长 FA2，支持连续左填充且注意力 dropout 为 0 的输入。该优化不依赖编译。在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.segmented_fa2` 可单独关闭，保留普通 FA2。
 
 两个阶段的启动命令均启用 `--log-report`。在训练日志 `$LOG_FILE` 中查找 rank 0 输出的 `TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN`，检查以下内容：
 

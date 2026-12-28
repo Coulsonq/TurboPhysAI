@@ -30,6 +30,23 @@ _lib.impl("alpamayo2_kv_pace", lambda x, projection: x, "Meta")
 
 
 @stage1_condition
+def linear_condition(input, weight, bias=None):
+    return (
+        input.ndim == 3 and input.shape[-1] == 5120 and weight.shape == (1024, 5120)
+        and input.is_cuda and input.device == weight.device
+        and input.dtype == weight.dtype == torch.bfloat16 and not torch.compiler.is_compiling()
+    )
+
+
+def linear_wrapper(original, options):
+    @wraps(original)
+    def wrapped(input, weight, bias=None):
+        # Eager execution preserves order without the FX projection identifier.
+        return original(_pace(input, 0), weight, bias)
+    return wrapped
+
+
+@stage1_condition
 def zero3_condition(original_compiler, dc_compiler, z3_partition, *args, **kwargs):
     from .compile_main import disabled
 

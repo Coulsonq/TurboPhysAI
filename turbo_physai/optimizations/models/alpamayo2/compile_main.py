@@ -8,7 +8,7 @@ import os
 import re
 from functools import wraps
 
-from . import IS_STAGE1, PASS_NAME, STAGE, TRAINING_STAGE, stage1_condition
+from . import IS_STAGE1, PASS_NAME, STAGE, TRAINING_STAGE
 
 
 def disabled():
@@ -81,67 +81,6 @@ def validate_engine(engine):
         opts = block._gradient_checkpointing_func.keywords
         if opts.get("use_reentrant") is not False or opts.get("preserve_rng_state", True) is not True:
             raise ValueError("expected non-reentrant checkpointing with RNG preservation")
-
-
-@stage1_condition
-def cpu_offload_condition(*args, **kwargs):
-    # DeepSpeed resolves the offload config before creating gradient partitions.
-    optimizer = args[0] if args else kwargs["self"]
-    return not disabled() and optimizer.offload_optimizer
-
-
-def offload_setup_wrapper(original, options):
-    @wraps(original)
-    def wrapped(optimizer):
-        if optimizer.swap_optimizer or optimizer.partial_offload != 1.0:
-            raise ValueError("Stage 1 compiled optimizer offload requires CPU with ratio=1")
-        original(optimizer)
-        import torch
-        from deepspeed.accelerator import get_accelerator
-        accelerator = get_accelerator()
-        old_pool = optimizer.grad_partitions_flat_buffer
-        # Native ReduceScatter writes into this buffer; CPU Adam receives its
-        # subgroup's FP32 copy only after native backward has completed.
-        pool = torch.zeros_like(old_pool, device=accelerator.current_device_name())
-        optimizer.grad_partitions_flat_buffer = pool
-        partitions = optimizer._DeepSpeedZeroOptimizer_Stage3__param_id_to_grad_partition
-        partitions.clear()
-        offset = 0
-        for group in optimizer.fp16_groups:
-            for param in group:
-                size = param.partition_numel()
-                partitions[param.ds_id] = pool.narrow(0, offset, size)
-                offset += size
-        if optimizer.offload_optimizer_pin_memory:
-            accelerator.unpin_memory(old_pool)
-    return wrapped
-
-
-def offload_norm_groups_wrapper(original, options):
-    @wraps(original)
-    def wrapped(optimizer):
-        return [optimizer.get_grad_norm_direct(optimizer.averaged_gradients[i], group)
-                for i, group in enumerate(optimizer.fp16_groups)]
-    return wrapped
-
-
-def offload_prepare_sub_group_wrapper(original, options):
-    @wraps(original)
-    def wrapped(optimizer, sub_group_id, timer_names):
-        master = optimizer.fp32_partitioned_groups_flat[sub_group_id]
-        # Keep DeepSpeed's pinned CPU gradient buffer. The blocking copy
-        # also ensures CPU Adam cannot read an incomplete device transfer.
-        master.grad.copy_(optimizer.flatten(optimizer.averaged_gradients[sub_group_id]))
-        optimizer.zero_grad(set_to_none=True)
-        optimizer.averaged_gradients[sub_group_id] = None
-    return wrapped
-
-
-def offload_unscale_clip_wrapper(original, options):
-    @wraps(original)
-    def wrapped(optimizer, sub_group_id, total_norm):
-        return original(optimizer, sub_group_id, total_norm.cpu())
-    return wrapped
 
 
 def _region_cache_tag(name):
@@ -313,7 +252,7 @@ def root_compile_wrapper(original, options):
             # Bind FA2 and SDPA input handling before publishing the two text regions.
             for name in ("vlm_text", "expert"):
                 module, compiled = state.regions[name]
-                state.regions[name] = (module, bind_stage2_text(module, compiled, options))
+                state.regions[name] = (module, bind_stage2_text(module, compiled))
             # Module.compile updates the binding in place.
             expert.action_in_proj.compile(backend=state.backend("action_in", backend),
                                           fullgraph=True, dynamic=kwargs["dynamic"])

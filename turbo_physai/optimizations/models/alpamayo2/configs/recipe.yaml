@@ -14,8 +14,6 @@ optimization_modules:
 extends: []
 compatibility: {}
 optimization_groups:
-- id: alpamayo2.cpu_adam_compat
-  enabled: true
 - id: alpamayo2.resume_sampler_epoch
   enabled: true
 - id: alpamayo2.padding_crop
@@ -38,3 +36,10 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.kv_pacing
   enabled: true
+- id: alpamayo2.segmented_fa2
+  enabled: true
+- id: alpamayo2.moment_offload
+  enabled: false
+  options:
+    offload_mib: 30794
+    block_mib: 128

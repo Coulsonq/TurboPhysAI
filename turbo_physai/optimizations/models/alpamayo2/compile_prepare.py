@@ -6,33 +6,12 @@
 """Shared vision and FA2 metadata for VLM training and frozen-prefix expert training."""
 
 from functools import lru_cache, wraps
-from threading import local
 from typing import NamedTuple
 
 import torch
 
 from . import IS_STAGE1
-
-
-_region = local()
-
-
-def _run_region(model, *args, **kwargs):
-    # This scope is outside torch.compile. Missing metadata must not select ordinary FA2.
-    previous = getattr(_region, "active", False)
-    _region.active = True
-    try:
-        return model._alpamayo_compiled_region(model, *args, **kwargs)
-    finally:
-        _region.active = previous
-
-
-class AttentionMetadata(NamedTuple):
-    indices: torch.Tensor | None
-    cu_seqlens: torch.Tensor
-    max_length: int
-    cu_seqlens_k: torch.Tensor
-    valid: torch.Tensor | None = None
+from .flash_attention import AttentionMetadata, _run_region
 
 
 class VisionMetadata(NamedTuple):
@@ -112,7 +91,7 @@ def vision_region(model, hidden_states, metadata, **kwargs):
     return model.merger(hidden_states), deepstack
 
 
-def prepare_text_metadata(attention_mask, segment_padding=False, inputs=None):
+def prepare_text_metadata(attention_mask, inputs=None):
     """Prepare FA2 boundaries once for the left-padded batch."""
     if attention_mask is None:
         if inputs is None:
@@ -121,14 +100,6 @@ def prepare_text_metadata(attention_mask, segment_padding=False, inputs=None):
         cu = torch.arange(batch + 1, device=inputs.device, dtype=torch.int32) * width
         return AttentionMetadata(None, cu, width, cu.clone())
     lengths = attention_mask.sum(-1, dtype=torch.int32)
-    if segment_padding:
-        # Each row contributes a separate padding prefix and a causal text suffix.
-        batch, width = attention_mask.shape
-        ends = torch.arange(1, batch + 1, device=lengths.device, dtype=torch.int32) * width
-        boundaries = torch.stack((ends - lengths, ends), dim=1).flatten()
-        cu = torch.nn.functional.pad(boundaries, (1, 0)).unique_consecutive()
-        return AttentionMetadata(None, cu, width, cu.clone(), attention_mask.bool())
-
     max_length = int(lengths.max().item())
     indices = attention_mask.flatten().nonzero(as_tuple=False).flatten()
     cu = torch.nn.functional.pad(lengths.cumsum(0, dtype=torch.int32), (1, 0))
@@ -164,38 +135,6 @@ def flash_import_wrapper(original, options):
     return wrapped
 
 
-def flash_metadata_condition(*args, **kwargs):
-    from .compile_main import disabled
-
-    return not disabled() and ("_alpamayo_fa_metadata" in kwargs or getattr(_region, "active", False))
-
-
-def flash_metadata_wrapper(original, options):
-    """Use original vendor FA; move only padding/scalar preparation out of graphs."""
-    @wraps(original)
-    def wrapped(q, k, v, attention_mask, query_length, is_causal, *args,
-                _alpamayo_fa_metadata=None, **kwargs):
-        meta = _alpamayo_fa_metadata
-        if meta is None:
-            raise RuntimeError("Alpamayo 2 compiled FlashAttention requires per-batch attention metadata")
-        kwargs.update(position_ids=None, cu_seq_lens_q=meta.cu_seqlens,
-            cu_seq_lens_k=meta.cu_seqlens_k, max_length_q=meta.max_length, max_length_k=meta.max_length)
-        if meta.indices is None:
-            output = original(q, k, v, None, query_length, is_causal, *args, **kwargs)
-            if meta.valid is not None:
-                output = output.masked_fill(~meta.valid[..., None, None], 0)
-            return output
-        shape = q.shape
-        q = q.flatten(0, 1).index_select(0, meta.indices).unsqueeze(0)
-        k = k.flatten(0, 1).index_select(0, meta.indices).unsqueeze(0)
-        v = v.flatten(0, 1).index_select(0, meta.indices).unsqueeze(0)
-        output = original(q, k, v, None, query_length, is_causal, *args, **kwargs)
-        flat = output.reshape(-1, shape[-2], shape[-1])
-        return flat.new_zeros((shape[0] * shape[1], shape[-2], shape[-1])).index_copy(
-            0, meta.indices, flat).reshape(shape)
-    return wrapped
-
-
 def deepstack_wrapper(original, options):
     """The text wrapper supplies flat row numbers instead of a boolean mask."""
     @wraps(original)
@@ -223,25 +162,20 @@ def vision_forward_wrapper(original, options):
     return wrapped
 
 
-def bind_stage2_text(module, compiled, options):
+def bind_stage2_text(module, compiled):
     """Select the masked expert or the variable-length VLM adapter once per region."""
     if module.config._attn_implementation != "flash_attention_2":
         return compiled
 
-    segment_padding = options.get("segment_padding", True)
-
     def vlm_forward(model, *args, attention_mask, **kwargs):
-        kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask, segment_padding)
+        if "_alpamayo_fa_metadata" not in kwargs:
+            kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask)
         return compiled(model, *args, attention_mask=None, **kwargs)
 
     return vlm_forward
 
 
 def text_forward_wrapper(original, options):
-    segment_padding = options.get("segment_padding", True)
-    if not isinstance(segment_padding, bool):
-        raise ValueError("segment_padding must be a boolean")
-
     if not IS_STAGE1:
         @wraps(original)
         def expert_training(model, *args, attention_mask, visual_pos_masks=None, **kwargs):
@@ -257,7 +191,8 @@ def text_forward_wrapper(original, options):
                 visual_pos_masks=None, deepstack_visual_embeds=None, **kwargs):
         # FA2 handles padding through the explicit varlen metadata below.
         inputs = inputs_embeds if inputs_embeds is not None else input_ids
-        meta = prepare_text_metadata(attention_mask, segment_padding, inputs)
+        if "_alpamayo_fa_metadata" not in kwargs:
+            kwargs["_alpamayo_fa_metadata"] = prepare_text_metadata(attention_mask, inputs)
         if visual_pos_masks is not None:
             visual_pos_masks = visual_pos_masks.flatten().nonzero().flatten()
         return _run_region(
@@ -265,7 +200,7 @@ def text_forward_wrapper(original, options):
             past_key_values=past_key_values, inputs_embeds=inputs_embeds, use_cache=use_cache,
             cache_position=cache_position, visual_pos_masks=visual_pos_masks,
             deepstack_visual_embeds=deepstack_visual_embeds,
-            _alpamayo_fa_metadata=meta, **kwargs)
+            **kwargs)
     return wrapped
 
 
