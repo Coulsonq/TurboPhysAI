@@ -211,7 +211,14 @@ turbo-physai run --model alpamayo2 \
 grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 ```
 
-- `Summary` 中的 `blocked`、`failed` 和 `rolled_back` 均为 `0`。
-- `Execution` 中预期启用的优化组均显示 `status=applied`。
+两个阶段共用 13 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
 
-`applied` 表示优化组已安装，具体优化在满足运行条件时生效。
+| 启动配置 | `applied` | `skipped` | 预期跳过的优化组 |
+| --- | ---: | ---: | --- |
+| Stage 1 或 Stage 2 默认配置 | 13 | 0 | 无 |
+| Stage 1 显存不足，启用完整重计算 | 12 | 1 | `alpamayo2.reduce_recompute` |
+| Stage 1 显存充足，关闭动量卸载 | 12 | 1 | `alpamayo2.moment_offload` |
+
+`blocked`、`failed` 和 `rolled_back` 均应为 `0`。使用 `--disable-group` 时，`Preparation` 中对应组显示 `decision=skip reason=disabled_by_user`，符合预期。
+
+`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。例如，`alpamayo2.moment_offload` 在 Stage 2 中也显示 `applied`，但仅在 Stage 1 执行动量卸载。
