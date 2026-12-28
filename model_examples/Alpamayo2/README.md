@@ -205,15 +205,13 @@ turbo-physai run --model alpamayo2 \
 
 ## 7. 确认优化生效
 
-两个阶段共用一套配置。`ALPAMAYO2_STAGE=1` 对应 VLM 四区域编译，`ALPAMAYO2_STAGE=2` 对应动作专家训练的六区域编译。
+两个阶段的启动命令均启用 `--log-report`。在启动训练的终端执行以下命令查看优化报告：
 
-Stage 1 在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.zero3_module_compile` 可关闭编译。`alpamayo2.reduce_recompute` 和 `alpamayo2.fused_rope` 仍可独立开关。使用 ZeRO-3 默认的 `memory_efficient_linear=true` 时，BF16 训练还可独立启用 `alpamayo2.gemm_layout`（仅每卡 BS=1）和 `alpamayo2.kv_pacing`（支持每卡多样本）。
-
-两个阶段的 VLM 默认启用分段变长 FA2，支持连续左填充且注意力 dropout 为 0 的输入。该优化不依赖编译。在 `turbo-physai run` 的 `--` 前添加 `--disable-group alpamayo2.segmented_fa2` 可单独关闭，保留普通 FA2。
-
-两个阶段的启动命令均启用 `--log-report`。在训练日志 `$LOG_FILE` 中查找 rank 0 输出的 `TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN`，检查以下内容：
+```bash
+grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
+```
 
 - `Summary` 中的 `blocked`、`failed` 和 `rolled_back` 均为 `0`。
-- `Execution` 中每个预期启用的优化组均显示 `status=applied`。如出现 `skipped`，核对组名和跳过原因。
+- `Execution` 中预期启用的优化组均显示 `status=applied`。
 
-`applied` 表示引擎已安装该组的替换逻辑。带运行时条件的优化仅在条件满足时执行。例如，Stage 1 后缀 LM head 仅用于带监督掩码的 VLM 训练。
+`applied` 表示优化组已安装，具体优化在满足运行条件时生效。
