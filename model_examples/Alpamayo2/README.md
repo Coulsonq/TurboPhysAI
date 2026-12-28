@@ -114,7 +114,7 @@ python3 scripts/download_pai.py \
 | 显存不足 | `--disable-group alpamayo2.reduce_recompute \` | 完整重计算 | 部分卸载到主机内存 |
 | 显存充足 | `--disable-group alpamayo2.moment_offload \` | 减少重计算 | 全部保留在 HCU |
 
-三种配置均在 HCU 上执行 AdamW 更新。启用动量卸载时，每卡最多占用 30.07 GiB 主机锁页内存，八卡合计约 241 GiB。
+启用动量卸载时，每卡最多占用 30.07 GiB 主机锁页内存，八卡合计约 241 GiB。
 
 使用标准 ZeRO-3 checkpoint 续训时，保持卡数和子组划分一致，可调整动量卸载量或关闭卸载。
 
