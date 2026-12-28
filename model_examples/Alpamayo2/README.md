@@ -106,15 +106,17 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-如果显存不足，在 `turbo-physai run` 的 `--` 前加 `--disable-group alpamayo2.reduce_recompute`，启用完整重计算以减少显存占用。
+按单卡显存选择一种配置。默认直接运行下方命令。
 
-Stage 1 默认启用 AdamW 动量卸载，每卡最多将 30.07 GiB 动量存入主机锁页内存，优化器更新仍在 HCU 上执行。八卡满额卸载约需 241 GiB 主机锁页内存。显存充足时，在下方 `--disable-numa` 前添加：
+| 场景 | 在 `--disable-numa` 前插入一行 | 重计算策略 | AdamW 动量存放位置 |
+| --- | --- | --- | --- |
+| 默认 | 无需添加 | 减少重计算 | 部分卸载到主机内存 |
+| 显存不足 | `--disable-group alpamayo2.reduce_recompute \` | 完整重计算 | 部分卸载到主机内存 |
+| 显存充足 | `--disable-group alpamayo2.moment_offload \` | 减少重计算 | 全部保留在 HCU |
 
-```bash
-  --disable-group alpamayo2.moment_offload \
-```
+三种配置均在 HCU 上执行 AdamW 更新。启用动量卸载时，每卡最多占用 30.07 GiB 主机锁页内存，八卡合计约 241 GiB。
 
-使用标准 ZeRO-3 checkpoint 保存优化器状态。续训时保持卡数和子组划分一致，可调整卸载量或关闭该组。
+使用标准 ZeRO-3 checkpoint 续训时，保持卡数和子组划分一致，可调整动量卸载量或关闭卸载。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
