@@ -71,14 +71,14 @@ huggingface-cli download nvidia/Alpamayo2-Super --local-dir "$MODEL_DIR"
 
 ### 4.2 下载数据集
 
-参考 [NVIDIA 官方数据准备说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#prepare-pai-chunks-099)，下载 chunk 0–99 的 7 路相机、标定和 egomotion 数据：
+参考 [NVIDIA 官方数据准备说明](https://github.com/NVlabs/alpamayo-recipes/blob/622f9d23ff9e4961ba8c6aac71367776cdf6b016/recipes/alpamayo2_sft/README.md#prepare-pai-chunks-099)，下载 chunk 0 的 7 路相机、标定和 egomotion 数据：
 
 ```bash
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
 cd /workspace/alpamayo-recipes
 
 python3 scripts/download_pai.py \
-  --chunk-ids 0-100 \
+  --chunk-ids 0-1 \
   --camera \
     camera_cross_left_120fov \
     camera_front_wide_120fov \
@@ -108,7 +108,9 @@ python3 scripts/download_pai.py \
 
 Stage 1 根据单卡总显存自动判断是否启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。低于 70 GiB 时自动启用两项优化，达到或超过 70 GiB 时自动关闭。
 
-官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8。
+为验证 Stage 1 训练流程，以下命令将训练集和验证集的 `chunk_ids` 均设为 `0-1`（仅含 chunk 0），使用单节点 8 卡，每卡 batch size 为 1，梯度累积 1 步，全局 batch size 为 8。
+
+官方 Stage 1 完整配方使用 chunk 0–98 训练、chunk 99 验证，采用 4 节点共 32 卡，每卡 batch size 为 1，梯度累积 16 步，全局 batch size 为 512。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -139,9 +141,9 @@ turbo-physai run --model alpamayo2 \
     --config-name sft_stage1 \
     model.pretrained_model_name_or_path="$MODEL_DIR" \
     data.train_dataset.local_dir="$PAI_DIR" \
-    data.train_dataset.chunk_ids="0-99" \
+    data.train_dataset.chunk_ids="0-1" \
     data.val_dataset.local_dir="$PAI_DIR" \
-    data.val_dataset.chunk_ids="99-100" \
+    data.val_dataset.chunk_ids="0-1" \
     +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
@@ -151,6 +153,10 @@ turbo-physai run --model alpamayo2 \
 ```
 
 ## 6. 单节点八卡 Stage 2 训练
+
+为验证 Stage 2 训练流程，以下命令将训练集和验证集的 `chunk_ids` 均设为 `0-1`（仅含 chunk 0），使用单节点 8 卡，每卡 batch size 为 1，梯度累积 1 步，全局 batch size 为 8。
+
+官方 Stage 2 完整配方使用 chunk 0–98 训练、chunk 99 验证，采用 2 节点共 16 卡，每卡 batch size 为 1，梯度累积 32 步，全局 batch size 为 512。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -182,9 +188,9 @@ turbo-physai run --model alpamayo2 \
     model.pretrained_model_name_or_path="$MODEL_DIR" \
     model.stage1_vlm_checkpoint_path="$STAGE1_VLM_CHECKPOINT" \
     data.train_dataset.local_dir="$PAI_DIR" \
-    data.train_dataset.chunk_ids="0-99" \
+    data.train_dataset.chunk_ids="0-1" \
     data.val_dataset.local_dir="$PAI_DIR" \
-    data.val_dataset.chunk_ids="99-100" \
+    data.val_dataset.chunk_ids="0-1" \
     +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
