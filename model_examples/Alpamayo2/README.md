@@ -110,12 +110,6 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-两个阶段均使用持久 DataLoader worker，将下一个 epoch 的数据准备与当前 epoch 末尾的训练重叠。将 `trainer.dataloader_num_workers` 设为 0 时，请将 `+trainer.dataloader_persistent_workers` 设为 `false`。
-
-Stage 1 默认使用完整重计算。AdamW 在 HCU 上更新，每卡最多将 30.07 GiB 动量卸载到主机锁页内存，八卡合计约 241 GiB。
-
-两个阶段均通过 `alpamayo2.disable_thp` 关闭训练进程的透明大页（THP），不改动宿主机设置。仅 Stage 1 通过 `alpamayo2.zero3_subgroup` 将 ZeRO-3 的 `sub_group_size` 设为 `134217728`，保留用户显式指定的分组大小。两项可独立关闭，在 `--disable-numa` 前添加对应的 `--disable-group alpamayo2.disable_thp` 或 `--disable-group alpamayo2.zero3_subgroup`。
-
 如果显存充足，可按需调整下方命令。
 
 - 减少重计算时，移除 `--disable-group alpamayo2.reduce_recompute` 所在行。
