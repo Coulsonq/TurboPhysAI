@@ -115,8 +115,6 @@ python3 scripts/download_pai.py \
 - 减少重计算时，移除 `--disable-group alpamayo2.reduce_recompute` 所在行。
 - 将动量全部保留在 HCU 时，在 `--disable-numa` 前添加 `--disable-group alpamayo2.moment_offload \`。
 
-使用标准 ZeRO-3 checkpoint 续训时，保持卡数和子组划分一致，可调整动量卸载量或关闭卸载。
-
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
 export PAI_DIR=/workspace/PhysicalAI-Autonomous-Vehicles-stage1-7cam
