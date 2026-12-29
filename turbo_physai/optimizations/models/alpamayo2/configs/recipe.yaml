@@ -14,9 +14,17 @@ optimization_modules:
 extends: []
 compatibility: {}
 optimization_groups:
+- id: alpamayo2.disable_thp
+  enabled: true
+- id: alpamayo2.zero3_subgroup
+  enabled: true
+  options:
+    sub_group_size: 134217728
 - id: alpamayo2.resume_sampler_epoch
   enabled: true
 - id: alpamayo2.padding_crop
+  enabled: true
+- id: alpamayo2.epoch_prefetch
   enabled: true
 - id: alpamayo2.flash_attention
   enabled: true

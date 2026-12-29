@@ -11,7 +11,7 @@
 
 TurboPhysAI 的优化基于 Alpamayo2 官方训练配方仓库 [alpamayo-recipes](https://github.com/NVlabs/alpamayo-recipes) commit `622f9d23ff9e4961ba8c6aac71367776cdf6b016` 接入，模型源码仓库 [alpamayo2](https://github.com/NVlabs/alpamayo2) 固定为 commit `9596749e33552468f3ae70da8c237bdd0401e59a`。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
 
-官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8，并关闭 DataLoader 锁页内存。
+官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8。两个阶段均沿用官方配方，默认开启 DataLoader 锁页内存。
 
 Stage 2 默认使用发布模型的 VLM 权重。按官方流程衔接两阶段训练时，请将 `STAGE1_VLM_CHECKPOINT` 指向 Stage 1 的 checkpoint 目录。
 
@@ -110,15 +110,18 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-按单卡显存选择一种配置。默认直接运行下方命令。
+两个阶段均使用持久 DataLoader worker，将下一个 epoch 的数据准备与当前 epoch 末尾的训练重叠。将 `trainer.dataloader_num_workers` 设为 0 时，请将 `+trainer.dataloader_persistent_workers` 设为 `false`。
 
-| 场景 | 在 `--disable-numa` 前插入一行 | 重计算策略 | AdamW 动量存放位置 |
-| --- | --- | --- | --- |
-| 默认 | 无需添加 | 减少重计算 | 部分卸载到主机内存 |
-| 显存不足 | `--disable-group alpamayo2.reduce_recompute \` | 完整重计算 | 部分卸载到主机内存 |
-| 显存充足 | `--disable-group alpamayo2.moment_offload \` | 减少重计算 | 全部保留在 HCU |
+Stage 1 默认使用完整重计算。AdamW 在 HCU 上更新，每卡最多将 30.07 GiB 动量卸载到主机锁页内存，八卡合计约 241 GiB。
 
-启用动量卸载时，八卡约占用 241 GiB的主机内存。
+两个阶段均通过 `alpamayo2.disable_thp` 关闭训练进程的透明大页（THP），不改动宿主机设置。仅 Stage 1 通过 `alpamayo2.zero3_subgroup` 将 ZeRO-3 的 `sub_group_size` 设为 `134217728`，保留用户显式指定的分组大小。两项可独立关闭，在 `--disable-numa` 前添加对应的 `--disable-group alpamayo2.disable_thp` 或 `--disable-group alpamayo2.zero3_subgroup`。
+
+如果显存充足，可按需调整下方命令。
+
+- 减少重计算时，移除 `--disable-group alpamayo2.reduce_recompute` 所在行。
+- 将动量全部保留在 HCU 时，在 `--disable-numa` 前添加 `--disable-group alpamayo2.moment_offload \`。
+
+使用标准 ZeRO-3 checkpoint 续训时，保持卡数和子组划分一致，可调整动量卸载量或关闭卸载。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -139,6 +142,7 @@ turbo-physai run --model alpamayo2 \
   --set MIOPEN_FIND_MODE=1 \
   --set PYTORCH_MIOPEN_SUGGEST_NHWC=1 \
   --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage1/schedules \
+  --disable-group alpamayo2.reduce_recompute \
   --disable-numa \
   --log-report \
   -- \
@@ -153,7 +157,7 @@ turbo-physai run --model alpamayo2 \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
-    trainer.dataloader_pin_memory=false \
+    +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
     +trainer.save_strategy=steps \
@@ -198,7 +202,7 @@ turbo-physai run --model alpamayo2 \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
     trainer.deepspeed=configs/deepspeed/zero3.json \
-    trainer.dataloader_pin_memory=false \
+    +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
     +trainer.save_strategy=steps \
@@ -215,14 +219,16 @@ turbo-physai run --model alpamayo2 \
 grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 ```
 
-两个阶段共用 13 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
+两个阶段共用 16 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
 
 | 启动配置 | `applied` | `skipped` | 预期跳过的优化组 |
 | --- | ---: | ---: | --- |
-| Stage 1 或 Stage 2 默认配置 | 13 | 0 | 无 |
-| Stage 1 显存不足，启用完整重计算 | 12 | 1 | `alpamayo2.reduce_recompute` |
-| Stage 1 显存充足，关闭动量卸载 | 12 | 1 | `alpamayo2.moment_offload` |
+| Stage 1 默认配置 | 15 | 1 | `alpamayo2.reduce_recompute` |
+| Stage 1 减少重计算，保留动量卸载 | 16 | 0 | 无 |
+| Stage 1 完整重计算，关闭动量卸载 | 14 | 2 | `alpamayo2.reduce_recompute`、`alpamayo2.moment_offload` |
+| Stage 1 减少重计算并关闭动量卸载 | 15 | 1 | `alpamayo2.moment_offload` |
+| Stage 2 默认配置 | 16 | 0 | 无 |
 
 `blocked`、`failed` 和 `rolled_back` 均应为 `0`。使用 `--disable-group` 时，`Preparation` 中对应组显示 `decision=skip reason=disabled_by_user`，符合预期。
 
-`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。例如，`alpamayo2.moment_offload` 在 Stage 2 中也显示 `applied`，但仅在 Stage 1 执行动量卸载。
+`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。Stage 2 中 `alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 均显示 `applied`，但运行时保留官方分组大小，不执行动量卸载。

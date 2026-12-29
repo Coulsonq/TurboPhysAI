@@ -13,6 +13,29 @@ compatibility:
   commits:
   - 622f9d23ff9e4961ba8c6aac71367776cdf6b016
 optimization_groups:
+- id: alpamayo2.disable_thp
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.trainer.TrainingArguments.__post_init__:
+      - source-v1:0c86eb7d4096e88a9a093249dbc171e7a269d1b27677ae548e69654416070e54
+    ast_hashes:
+      alpamayo2_sft.trainer.TrainingArguments.__post_init__:
+      - ast-v1:40382fde9bf2f76f67f354049ca62b29055b6b848c8e9b9f9f0bd23e67f0b63c
+  accuracy_only: false
+- id: alpamayo2.zero3_subgroup
+  enabled: true
+  options:
+    sub_group_size: 134217728
+  trust:
+    source_hashes:
+      transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.trainer_config_process:
+      - source-v1:d6ecad1de52ef01fbb9722775d43ba6462d067207721bed13e414d0c0ea2f57a
+    ast_hashes:
+      transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.trainer_config_process:
+      - ast-v1:2b2dc7a6da3402e30d7e6bd431a969a0ef143bbcad46dc60fd37d7bc239361f9
+  accuracy_only: false
 - id: alpamayo2.resume_sampler_epoch
   enabled: true
   options: {}
@@ -34,6 +57,17 @@ optimization_groups:
     ast_hashes:
       alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader:
       - ast-v1:7805bc7c935e564788910bc724271ccf73ad231f2313e5bb6e89d0de16251919
+  accuracy_only: false
+- id: alpamayo2.epoch_prefetch
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      alpamayo2_sft.trainer.Alpamayo2SuperTrainer._get_dataloader:
+      - source-v1:5212b69eea50caa08155a470c881be3d2d66a5d87223222b2fb73e9716f8ee6f
+    ast_hashes:
+      alpamayo2_sft.trainer.Alpamayo2SuperTrainer._get_dataloader:
+      - ast-v1:e205d6b54dcf9d0bf8ece7b8be74ba4cfd37af16303b9b567cc8e3b92b1f4403
   accuracy_only: false
 - id: alpamayo2.flash_attention
   enabled: true

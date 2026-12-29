@@ -8,6 +8,25 @@ from turbo_physai.engine.definitions import group, replace, wrap
 from . import IS_STAGE1
 
 
+DISABLE_THP = group(
+    "alpamayo2.disable_thp",
+    wrap(
+        target="alpamayo2_sft.trainer.TrainingArguments.__post_init__",
+        replacement="turbo_physai.optimizations.models.alpamayo2.disable_thp.training_arguments_wrapper",
+    ),
+)
+
+
+ZERO3_SUBGROUP = group(
+    "alpamayo2.zero3_subgroup",
+    wrap(
+        target="transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.trainer_config_process",
+        replacement="turbo_physai.optimizations.models.alpamayo2.low_memory.subgroup_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.low_memory.use_zero3_subgroup",
+    ),
+)
+
+
 RESUME_SAMPLER_EPOCH = group(
     "alpamayo2.resume_sampler_epoch",
     wrap(
@@ -23,6 +42,16 @@ DATALOADER_PADDING_CROP = group(
     wrap(
         target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer.get_train_dataloader",
         replacement="turbo_physai.optimizations.models.alpamayo2.padding_crop.train_dataloader_wrapper",
+    ),
+)
+
+
+EPOCH_PREFETCH = group(
+    "alpamayo2.epoch_prefetch",
+    wrap(
+        target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer._get_dataloader",
+        replacement="turbo_physai.optimizations.models.alpamayo2.epoch_prefetch.dataloader_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.epoch_prefetch.use_epoch_prefetch",
     ),
 )
 
