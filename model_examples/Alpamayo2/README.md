@@ -110,7 +110,7 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-仅当单卡总显存小于 70 GiB 时，Stage 1 才启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。显存达到 70 GiB 时无需手动关闭。
+Stage 1 根据单卡总显存自动判断是否启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。低于 70 GiB 时自动启用两项优化，达到或超过 70 GiB 时自动关闭。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
