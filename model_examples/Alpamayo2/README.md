@@ -205,11 +205,8 @@ grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 
 两个阶段共用 15 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
 
-| 启动配置 | `applied` | `skipped` | 预期跳过的优化组 |
-| --- | ---: | ---: | --- |
-| Stage 1 或 Stage 2 默认配置 | 15 | 0 | 无 |
-| Stage 1 关闭动量卸载 | 14 | 1 | `alpamayo2.moment_offload` |
+| 启动配置 | `applied` | `skipped` |
+| --- | ---: | ---: |
+| Stage 1 或 Stage 2 默认配置 | 15 | 0 |
 
-`blocked`、`failed` 和 `rolled_back` 均应为 `0`。使用 `--disable-group` 时，`Preparation` 中对应组显示 `decision=skip reason=disabled_by_user`，符合预期。
-
-`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。Stage 2 和单卡总显存 ≥ 70 GiB 的 Stage 1 中，`alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 仍显示 `applied`，但不修改分组大小，也不卸载动量。
+Stage 2 和单卡总显存 ≥ 70 GiB 的 Stage 1 中，`alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 仍显示 `applied`，但不修改分组大小，也不卸载动量。
