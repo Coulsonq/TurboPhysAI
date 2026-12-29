@@ -4,20 +4,20 @@
   "model_commit": "622f9d23ff9e4961ba8c6aac71367776cdf6b016",
   "config": {
     "path": "optimization.yaml",
-    "sha256": "4d4661c5f3e878cc6260dda5ca174c4b5bfa9a846988e2fd5fd1b76675a538ed"
+    "sha256": "0c84ce7557f38d297e01234ca34ea94e67dc47972edba317f499358416d74569"
   },
   "inputs": [
     {
       "role": "recipe",
       "base": "package",
       "path": "optimizations/models/alpamayo2/configs/recipe.yaml",
-      "sha256": "8527472de07f7a5f6211cc9aa0ba08477b82e297950dcfa1ea2494afc447676e"
+      "sha256": "7890946523e57655fe895bfb802966514d4ef4100dbf22ca432c1cf07ecd2268"
     },
     {
       "role": "catalog",
       "base": "package",
       "path": "optimizations/models/alpamayo2/catalog.py",
-      "sha256": "2c14a10cd4f26c02ff71d543aa13da123211b062599b0bf1f810c6095a13d650"
+      "sha256": "6f91a21e91d34d5b0892880285eda268a808ad7fefff2e527bb8fc7e0df654d0"
     }
   ]
 }

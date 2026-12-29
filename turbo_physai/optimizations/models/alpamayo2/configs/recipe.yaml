@@ -18,8 +18,6 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.zero3_subgroup
   enabled: true
-  options:
-    sub_group_size: 134217728
 - id: alpamayo2.resume_sampler_epoch
   enabled: true
 - id: alpamayo2.padding_crop

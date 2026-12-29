@@ -21,8 +21,8 @@ ZERO3_SUBGROUP = group(
     "alpamayo2.zero3_subgroup",
     wrap(
         target="transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.trainer_config_process",
-        replacement="turbo_physai.optimizations.models.alpamayo2.low_memory.subgroup_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.low_memory.use_zero3_subgroup",
+        replacement="turbo_physai.optimizations.models.alpamayo2.zero3_subgroup_size.subgroup_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.zero3_subgroup_size.use_zero3_subgroup",
     ),
 )
 

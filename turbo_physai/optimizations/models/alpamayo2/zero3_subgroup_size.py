@@ -13,13 +13,9 @@ def use_zero3_subgroup(self, args, auto_find_batch_size=False):
 
 
 def subgroup_wrapper(original, options):
-    size = options["sub_group_size"]
-    if type(size) is not int or size <= 0:
-        raise ValueError("sub_group_size must be a positive integer")
-
     @wraps(original)
     def wrapped(self, args, auto_find_batch_size=False):
-        self.config["zero_optimization"]["sub_group_size"] = size
+        self.config["zero_optimization"]["sub_group_size"] = 134217728
         return original(self, args, auto_find_batch_size=auto_find_batch_size)
 
     return wrapped

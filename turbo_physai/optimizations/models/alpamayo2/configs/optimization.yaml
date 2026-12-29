@@ -26,8 +26,7 @@ optimization_groups:
   accuracy_only: false
 - id: alpamayo2.zero3_subgroup
   enabled: true
-  options:
-    sub_group_size: 134217728
+  options: {}
   trust:
     source_hashes:
       transformers.integrations.deepspeed.HfTrainerDeepSpeedConfig.trainer_config_process:
