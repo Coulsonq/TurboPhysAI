@@ -246,16 +246,6 @@ MOMENT_OFFLOAD = group(
 )
 
 
-REDUCE_RECOMPUTE = group(
-    "alpamayo2.reduce_recompute",
-    wrap(
-        target="alpamayo2_sft.models.trainable_alpamayo2_super.TrainableAlpamayo2Super.gradient_checkpointing_enable",
-        replacement="turbo_physai.optimizations.models.alpamayo2.reduce_recompute.gradient_checkpointing_enable_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
-    ),
-)
-
-
 GEMM_LAYOUT = group(
     "alpamayo2.gemm_layout",
     replace(

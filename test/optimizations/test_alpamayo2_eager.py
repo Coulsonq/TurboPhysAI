@@ -12,7 +12,7 @@ from turbo_physai.engine.config import load_optimization_config, resolve_optimiz
 from turbo_physai.engine.definitions.registry import default_registry
 
 
-@pytest.mark.parametrize("pair", [("reduce_recompute", "fused_rope"), ("gemm_layout", "kv_pacing")])
+@pytest.mark.parametrize("pair", [("segmented_fa2", "fused_rope"), ("gemm_layout", "kv_pacing")])
 @pytest.mark.parametrize("flags", [(False, False), (False, True), (True, False), (True, True)])
 def test_stage1_groups_without_compile(pair, flags):
     config = load_optimization_config(resolve_optimization_config_path(model="alpamayo2"))

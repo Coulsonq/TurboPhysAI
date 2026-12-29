@@ -110,10 +110,7 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-如果显存充足，可按需调整下方命令。
-
-- 减少重计算时，移除 `--disable-group alpamayo2.reduce_recompute` 所在行。
-- 将动量全部保留在 HCU 时，在 `--disable-numa` 前添加 `--disable-group alpamayo2.moment_offload \`。
+显存充足时，可在 `--disable-numa` 前添加 `--disable-group alpamayo2.moment_offload \`，将动量全部保留在 HCU。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -134,7 +131,6 @@ turbo-physai run --model alpamayo2 \
   --set MIOPEN_FIND_MODE=1 \
   --set PYTORCH_MIOPEN_SUGGEST_NHWC=1 \
   --set ALPAMAYO2_GRAPH_CACHE_DIR=/tmp/alpamayo2-compile/stage1/schedules \
-  --disable-group alpamayo2.reduce_recompute \
   --disable-numa \
   --log-report \
   -- \
@@ -207,15 +203,12 @@ turbo-physai run --model alpamayo2 \
 grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 ```
 
-两个阶段共用 16 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
+两个阶段共用 15 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
 
 | 启动配置 | `applied` | `skipped` | 预期跳过的优化组 |
 | --- | ---: | ---: | --- |
-| Stage 1 默认配置 | 15 | 1 | `alpamayo2.reduce_recompute` |
-| Stage 1 减少重计算，保留动量卸载 | 16 | 0 | 无 |
-| Stage 1 完整重计算，关闭动量卸载 | 14 | 2 | `alpamayo2.reduce_recompute`、`alpamayo2.moment_offload` |
-| Stage 1 减少重计算并关闭动量卸载 | 15 | 1 | `alpamayo2.moment_offload` |
-| Stage 2 默认配置 | 16 | 0 | 无 |
+| Stage 1 或 Stage 2 默认配置 | 15 | 0 | 无 |
+| Stage 1 关闭动量卸载 | 14 | 1 | `alpamayo2.moment_offload` |
 
 `blocked`、`failed` 和 `rolled_back` 均应为 `0`。使用 `--disable-group` 时，`Preparation` 中对应组显示 `decision=skip reason=disabled_by_user`，符合预期。
 

@@ -34,8 +34,6 @@ optimization_groups:
   enabled: true
 - id: alpamayo2.lm_head
   enabled: true
-- id: alpamayo2.reduce_recompute
-  enabled: true
 - id: alpamayo2.gemm_layout
   enabled: true
 - id: alpamayo2.fused_rope
