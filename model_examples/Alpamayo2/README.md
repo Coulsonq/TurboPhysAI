@@ -148,11 +148,9 @@ turbo-physai run --model alpamayo2 \
     data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
-    trainer.deepspeed=configs/deepspeed/zero3.json \
     +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
-    +trainer.save_strategy=steps \
     trainer.resume_from_checkpoint=null \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
@@ -193,11 +191,9 @@ turbo-physai run --model alpamayo2 \
     data.train_dataset.chunk_ids="0-99" \
     data.val_dataset.local_dir="$PAI_DIR" \
     data.val_dataset.chunk_ids="99-100" \
-    trainer.deepspeed=configs/deepspeed/zero3.json \
     +trainer.dataloader_persistent_workers=true \
     trainer.gradient_accumulation_steps=1 \
     trainer.save_steps=500 \
-    +trainer.save_strategy=steps \
     trainer.resume_from_checkpoint=null \
     paths.output_dir="$OUTPUT_DIR" \
     2>&1 | tee "$LOG_FILE"
