@@ -11,8 +11,6 @@
 
 TurboPhysAI 的优化基于 Alpamayo2 官方训练配方仓库 [alpamayo-recipes](https://github.com/NVlabs/alpamayo-recipes) commit `622f9d23ff9e4961ba8c6aac71367776cdf6b016` 接入，模型源码仓库 [alpamayo2](https://github.com/NVlabs/alpamayo2) 固定为 commit `9596749e33552468f3ae70da8c237bdd0401e59a`。优化接入基线的使用建议见[模型支持清单](../../docs/zh/models/support_list.md)。
 
-官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8。
-
 ## 3. 构建训练环境
 
 ### 3.1 创建容器并安装 TurboPhysAI
@@ -109,6 +107,8 @@ python3 scripts/download_pai.py \
 ## 5. 单节点八卡 Stage 1 训练
 
 Stage 1 根据单卡总显存自动判断是否启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。低于 70 GiB 时自动启用两项优化，达到或超过 70 GiB 时自动关闭。
+
+官方 Stage 1 使用 4 节点 32 卡，梯度累积 16 步。Stage 2 使用 2 节点 16 卡，梯度累积 32 步。第 5、6 节的单节点八卡验证命令保持每卡 batch size 为 1，将梯度累积设为 1 步，全局 batch size 从 512 降至 8。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
