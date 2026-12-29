@@ -13,6 +13,15 @@ TRAINING_STAGE = "vlm" if IS_STAGE1 else "expert"
 PASS_NAME = f"alpamayo2_stage{STAGE}_z3"
 
 
+def small_memory_stage1(device):
+    """Use the rank's device capacity, independent of transient free memory."""
+    if not IS_STAGE1 or device.type != "cuda":
+        return False
+    import torch
+
+    return torch.cuda.get_device_properties(device).total_memory < 70 * 1024**3
+
+
 def stage1_only(*args, **kwargs):
     return IS_STAGE1
 

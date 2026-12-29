@@ -18,6 +18,36 @@ def test_enabled_by_default_and_independent():
     assert not default_registry.get_group(entry.id).depends_on
 
 
+@pytest.mark.parametrize("stage1,capacity,expected", [
+    (True, 64 * 1024**3, True),
+    (True, 70 * 1024**3 - 1, True),
+    (True, 70 * 1024**3, False),
+    (True, 144 * 1024**3, False),
+    (False, 64 * 1024**3, False),
+])
+def test_stage1_device_capacity(monkeypatch, stage1, capacity, expected):
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("deepspeed")
+    from turbo_physai.optimizations.models import alpamayo2
+    from turbo_physai.optimizations.models.alpamayo2 import moment_offload, zero3_subgroup_size
+
+    device = torch.device("cuda:3")
+
+    def properties(actual):
+        assert actual == device
+        return SimpleNamespace(total_memory=capacity)
+
+    monkeypatch.setattr(alpamayo2, "IS_STAGE1", stage1)
+    monkeypatch.setattr(torch.cuda, "get_device_properties", properties)
+    args = SimpleNamespace(device=device)
+    config = SimpleNamespace(is_zero3=lambda: True, config={"zero_optimization": {}})
+    zero = SimpleNamespace(fp32_partitioned_groups_flat=[args])
+    assert zero3_subgroup_size.use_zero3_subgroup(config, args) is expected
+    assert moment_offload.use_moment_offload(zero) is expected
+    config.config["zero_optimization"]["sub_group_size"] = 123
+    assert not zero3_subgroup_size.use_zero3_subgroup(config, args)
+
+
 def test_streamed_checkpoint_round_trip(tmp_path):
     torch = pytest.importorskip("torch")
     if not torch.cuda.is_available():

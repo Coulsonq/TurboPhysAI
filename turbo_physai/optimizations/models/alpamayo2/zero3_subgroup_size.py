@@ -5,11 +5,15 @@
 
 from functools import wraps
 
-from . import IS_STAGE1
+from . import small_memory_stage1
 
 
 def use_zero3_subgroup(self, args, auto_find_batch_size=False):
-    return IS_STAGE1 and self.is_zero3() and "sub_group_size" not in self.config["zero_optimization"]
+    return (
+        self.is_zero3()
+        and "sub_group_size" not in self.config["zero_optimization"]
+        and small_memory_stage1(args.device)
+    )
 
 
 def subgroup_wrapper(original, options):

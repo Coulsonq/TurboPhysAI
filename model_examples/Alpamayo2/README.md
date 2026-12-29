@@ -110,7 +110,7 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-显存充足时，可在 `--disable-numa` 前添加 `--disable-group alpamayo2.moment_offload \`，将动量全部保留在 HCU。
+仅当单卡总显存小于 70 GiB 时，Stage 1 才启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。显存达到 70 GiB 时无需手动关闭。
 
 ```bash
 export MODEL_DIR=/workspace/alpamayo2-super
@@ -212,4 +212,4 @@ grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 
 `blocked`、`failed` 和 `rolled_back` 均应为 `0`。使用 `--disable-group` 时，`Preparation` 中对应组显示 `decision=skip reason=disabled_by_user`，符合预期。
 
-`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。Stage 2 中 `alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 均显示 `applied`，但运行时保留官方分组大小，不执行动量卸载。
+`Execution` 中的 `status=applied` 表示已安装替换逻辑，实际执行取决于运行条件。Stage 2 和单卡总显存 ≥ 70 GiB 的 Stage 1 中，`alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 仍显示 `applied`，但不修改分组大小，也不卸载动量。

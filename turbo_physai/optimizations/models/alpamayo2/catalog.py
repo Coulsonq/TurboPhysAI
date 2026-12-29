@@ -226,22 +226,22 @@ MOMENT_OFFLOAD = group(
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.initialize_optimizer_states",
         replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.initialize_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.moment_offload.use_moment_offload",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._optimizer_step",
         replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.step_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.moment_offload.has_offloaded_moments",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_state_dict",
         replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.save_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.moment_offload.has_offloaded_moments",
     ),
     wrap(
         target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_load_state_dict",
         replacement="turbo_physai.optimizations.models.alpamayo2.moment_offload.load_wrapper",
-        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.moment_offload.has_offloaded_moments",
     ),
 )
 

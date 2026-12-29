@@ -8,7 +8,17 @@ from functools import wraps
 import torch
 from deepspeed.checkpoint.constants import FP32_FLAT_GROUPS, OPTIMIZER_STATE_DICT
 
+from . import small_memory_stage1
+
 _MOMENTS = ("exp_avg", "exp_avg_sq")
+
+
+def use_moment_offload(self):
+    return small_memory_stage1(self.fp32_partitioned_groups_flat[0].device)
+
+
+def has_offloaded_moments(self, *args, **kwargs):
+    return hasattr(self, "_alpamayo_moments")
 
 
 def _plan(masters, budget):
