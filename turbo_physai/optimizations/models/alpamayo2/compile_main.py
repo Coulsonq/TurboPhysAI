@@ -126,13 +126,22 @@ class CompileState:
             with (torch._inductor.config.patch(**self.inductor_settings),
                   torch.compiler.config.patch(cache_key_tag=_region_cache_tag(name))):
                 compiled = native_backend(gm, inputs)
-            if self.coverage_checked:
+            moments = getattr(self.engine.optimizer, "_alpamayo_moments", None)
+            wait_for_updates = IS_STAGE1 and name == "qwen" and getattr(moments, "overlap", False)
+            if self.coverage_checked and not wait_for_updates:
                 return compiled
 
             @wraps(compiled)
             def run(*args, **kwargs):
                 if not self.coverage_checked:
                     self.executed.add(key)
+                if wait_for_updates and not moments.first_update:
+                    from .optimizer_overlap import WaitForUpdates
+                    with WaitForUpdates(moments):
+                        result = compiled(*args, **kwargs)
+                    if moments.futures or moments.pending_jobs:
+                        raise RuntimeError("DeepCompile left text updates without a parameter-use fence")
+                    return result
                 return compiled(*args, **kwargs)
             return run
         return audited
@@ -333,6 +342,9 @@ def engine_forward_wrapper(original, options):
         if not state.schedule_started:
             from deepspeed.compile.backend import init_schedule
             from deepspeed.compile.passes.prefetch import schedule_prefetch
+            if IS_STAGE1 and hasattr(engine.optimizer, "_alpamayo_moments"):
+                from .optimizer_overlap import configure
+                configure(engine)
             # Checkpoint loading restores global_steps after Accelerator.prepare.
             init_schedule([(engine.global_steps, [state.zero3_pass, schedule_prefetch])])
             state.schedule_started = True
@@ -346,5 +358,9 @@ def engine_step_wrapper(original, options):
         state = engine.module._alpamayo_compile_state
         if not state.coverage_checked:
             state.check_before_step()
-        return original(engine, *args, **kwargs)
+        result = original(engine, *args, **kwargs)
+        moments = getattr(engine.optimizer, "_alpamayo_moments", None)
+        if getattr(moments, "first_update", False):
+            moments.after_step()
+        return result
     return wrapped

@@ -80,6 +80,21 @@ class _Moments:
             steps.copy_(saved["step"].expand_as(steps))
         self.chunks[i] = (chunks, tail, steps)
 
+    def _update_slice(self, zero, i, original, start, moments, step):
+        masters = zero.fp32_partitioned_groups_flat
+        p = masters[i]
+        n = moments.shape[1]
+        part = p.detach().narrow(0, start, n)
+        part.grad = p.grad.narrow(0, start, n)
+        masters[i] = part
+        zero.optimizer.state[part] = dict(step=step, exp_avg=moments[0], exp_avg_sq=moments[1])
+        try:
+            original(zero, i)
+        finally:
+            masters[i] = p
+            zero.optimizer.state.pop(part, None)
+            zero.optimizer.param_groups[zero.sub_group_to_group_id[i]]["params"] = []
+
     @torch.no_grad()
     def update(self, zero, i, original):
         masters = zero.fp32_partitioned_groups_flat
@@ -95,19 +110,6 @@ class _Moments:
         self.read.wait_stream(main)
         pending = [None, None]
 
-        def run_slice(start, moments, step):
-            n = moments.shape[1]
-            part = p.detach().narrow(0, start, n)
-            part.grad = p.grad.narrow(0, start, n)
-            masters[i] = part
-            zero.optimizer.state[part] = dict(step=step, exp_avg=moments[0], exp_avg_sq=moments[1])
-            try:
-                original(zero, i)
-            finally:
-                masters[i] = p
-                zero.optimizer.state.pop(part, None)
-                zero.optimizer.param_groups[zero.sub_group_to_group_id[i]]["params"] = []
-
         try:
             for j, host in enumerate(chunks):
                 slot = j % 2
@@ -120,17 +122,20 @@ class _Moments:
                     else:
                         buf.copy_(host, non_blocking=True)
                 main.wait_stream(self.read)
-                run_slice(j * self.block, buf, steps[j])
+                self._update_slice(zero, i, original, j * self.block, buf, steps[j])
                 with torch.cuda.stream(self.write):
                     self.write.wait_stream(main)
                     host.copy_(buf, non_blocking=True)
                     pending[slot] = self.write.record_event()
             if tail is not None:
-                run_slice(self.plan[i], tail, steps[-1])
+                self._update_slice(zero, i, original, self.plan[i], tail, steps[-1])
         finally:
             # Both streams must finish before the allocator can reuse these slots.
             main.wait_stream(self.read)
             main.wait_stream(self.write)
+
+    def drain(self):
+        self.write.synchronize()
 
     def packed(self, i):
         chunks, tail, steps = self.chunks[i]
@@ -179,9 +184,9 @@ def _state_ids(zero, optimizer):
 def save_wrapper(original, options):
     @wraps(original)
     def save(self):
-        checkpoint = original(self)
         moments = self._alpamayo_moments
-        moments.write.synchronize()
+        moments.drain()
+        checkpoint = original(self)
         optimizer = checkpoint[OPTIMIZER_STATE_DICT]
         ids = _state_ids(self, optimizer)
         for i in moments.chunks:
@@ -194,6 +199,7 @@ def save_wrapper(original, options):
 def load_wrapper(original, options):
     @wraps(original)
     def load(self, state_dict, load_optimizer_states=True):
+        self._alpamayo_moments.drain()
         if not load_optimizer_states:
             return original(self, state_dict, load_optimizer_states=False)
         masters = self.fp32_partitioned_groups_flat
@@ -203,7 +209,6 @@ def load_wrapper(original, options):
         _check_groups(optimizer["param_groups"])
         ids = _state_ids(self, optimizer)
         moments = self._alpamayo_moments
-        moments.write.synchronize()
         # Remove the host portion before AdamW.load_state_dict casts tensors to HCU.
         states = dict(optimizer["state"])
         selected = {}

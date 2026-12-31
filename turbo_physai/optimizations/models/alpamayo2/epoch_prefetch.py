@@ -41,8 +41,8 @@ class _EpochPrefetchLoader:
             if batch_index == last_batch:
                 trainer = self.trainer()
                 if trainer is not None and epoch + 1 < trainer.state.num_train_epochs:
-                    # Accelerate has already pulled the last CPU batch during its
-                    # lookahead. Queue the next epoch while the last two batches train.
+                    # Accelerate's lookahead lets us queue the next epoch before
+                    # training finishes on the current epoch's last batch.
                     self.sampler.set_epoch(epoch + 1)
                     self.pending = (epoch + 1, iter(self.loader))
             yield batch
@@ -50,12 +50,7 @@ class _EpochPrefetchLoader:
 
 def use_epoch_prefetch(self, dataset, description, batch_size, sampler_fn=None,
                        is_training=False, dataloader_key=None):
-    return (
-        is_training
-        and self.args.dataloader_num_workers > 0
-        and self.args.dataloader_persistent_workers
-        and not hasattr(dataset, "set_epoch")
-    )
+    return is_training and self.args.dataloader_persistent_workers and not hasattr(dataset, "set_epoch")
 
 
 def dataloader_wrapper(original, options):
@@ -63,15 +58,18 @@ def dataloader_wrapper(original, options):
     def wrapped(trainer, *args, **kwargs):
         loader = original(trainer, *args, **kwargs)
         if (
-            type(loader) is DataLoaderShard
-            and not loader.use_stateful_dataloader
-            and loader.synchronized_generator is None
-            and type(loader.batch_sampler) in (BatchSampler, BatchSamplerShard)
-            and type(loader.batch_sampler.sampler) is SeedableRandomSampler
+            type(loader) is not DataLoaderShard
+            or loader.use_stateful_dataloader
+            or loader.synchronized_generator is not None
         ):
-            loader.base_dataloader = _EpochPrefetchLoader(
-                loader.base_dataloader, loader.batch_sampler.sampler, trainer
-            )
+            return loader
+
+        batch_sampler = loader.batch_sampler
+        if type(batch_sampler) not in (BatchSampler, BatchSamplerShard):
+            return loader
+        sampler = batch_sampler.sampler
+        if type(sampler) is SeedableRandomSampler:
+            loader.base_dataloader = _EpochPrefetchLoader(loader.base_dataloader, sampler, trainer)
         return loader
 
     return wrapped

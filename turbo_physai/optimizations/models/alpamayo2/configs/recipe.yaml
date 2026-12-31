@@ -47,3 +47,7 @@ optimization_groups:
   options:
     offload_mib: 30794
     block_mib: 128
+- id: alpamayo2.optimizer_overlap
+  enabled: true
+- id: alpamayo2.moment_prefetch
+  enabled: true

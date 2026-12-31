@@ -106,7 +106,7 @@ python3 scripts/download_pai.py \
 
 ## 5. 单节点八卡 Stage 1 训练
 
-Stage 1 根据单卡总显存自动判断是否启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。低于 70 GiB 时自动启用两项优化，达到或超过 70 GiB 时自动关闭。
+Stage 1 在单卡总显存低于 70 GiB 时自动启用动量卸载（`moment_offload`）和 ZeRO-3 小分组（`zero3_subgroup`）。启用四区域编译和动量卸载时，默认将文本参数更新与下一步前向计算重叠（`optimizer_overlap`），并在反向计算期间预取动量（`moment_prefetch`）。
 
 为验证 Stage 1 训练流程，以下命令将训练集和验证集的 `chunk_ids` 均设为 `0-1`（仅含 chunk 0），使用单节点 8 卡，每卡 batch size 为 1，梯度累积 1 步，全局 batch size 为 8。
 
@@ -207,10 +207,10 @@ turbo-physai run --model alpamayo2 \
 grep -A 60 'TURBO_PHYSAI_OPTIMIZATION_REPORT_BEGIN' "$LOG_FILE"
 ```
 
-两个阶段共用 15 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
+两个阶段共用 17 个默认启用的优化组。按第 5、6 节的命令启动时，`Summary` 的预期结果如下。
 
 | 启动配置 | `applied` | `skipped` |
 | --- | ---: | ---: |
-| Stage 1 或 Stage 2 默认配置 | 15 | 0 |
+| Stage 1 或 Stage 2 默认配置 | 17 | 0 |
 
-Stage 2 和单卡总显存 ≥ 70 GiB 的 Stage 1 中，`alpamayo2.zero3_subgroup` 和 `alpamayo2.moment_offload` 仍显示 `applied`，但不修改分组大小，也不卸载动量。
+Stage 2 和单卡总显存 ≥ 70 GiB 的 Stage 1 中，`zero3_subgroup`、`moment_offload`、`optimizer_overlap` 和 `moment_prefetch` 显示 `applied`，运行时跳过这四项优化。

@@ -288,5 +288,47 @@ optimization_groups:
       deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._rigid_load_state_dict:
       - ast-v1:62dd817261bfb6141b1337842dcbe27fc3a5466f0ac07f692bdb1f8d3bb7b1b3
   accuracy_only: false
+- id: alpamayo2.optimizer_overlap
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine._configure_optimizer:
+      - source-v1:71224d854664a507168fd1d6ab98969cb4f496f857ca35cb085ab13281e369b2
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._reassign_or_swap_out_partitioned_parameters:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+      alpamayo2_sft.trainer.Alpamayo2SuperTrainer._maybe_log_save_evaluate:
+      - source-v1:ea0658df128fd0bf7419ca29e3fb931c9fc31089fa570424ce6f9ed5a01c9ced
+    ast_hashes:
+      deepspeed.runtime.engine.DeepSpeedEngine._configure_optimizer:
+      - ast-v1:a507b77d44e9af5f96aff5ce68b3d93db0647b02d8629e1c6da3d949df77618b
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+      deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._reassign_or_swap_out_partitioned_parameters:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+      alpamayo2_sft.trainer.Alpamayo2SuperTrainer._maybe_log_save_evaluate:
+      - ast-v1:7be1d95c30f073740b90f531ecc6ad6fc0ae844e6c911a2bed7fddd5e8e6a288
+  accuracy_only: false
+- id: alpamayo2.moment_prefetch
+  enabled: true
+  options: {}
+  trust:
+    source_hashes:
+      turbo_physai.optimizations.models.alpamayo2.compile_main.CompileState.__init__:
+      - source-v1:8cb6e54e6df1bba2f7684233ab87957a9d25d8b6e3731312a6d9fe35a4c68c18
+      deepspeed.runtime.engine.DeepSpeedEngine.backward:
+      - source-v1:89aab0f80f1a80b328a6b87b3cec95352b8973c4a69e3c805ac162950ff9f7fc
+    ast_hashes:
+      turbo_physai.optimizations.models.alpamayo2.compile_main.CompileState.__init__:
+      - ast-v1:2d611572cb171b9af19958f5ff098273ddc8be5eedc2978fd2b005a4661a64c6
+      deepspeed.runtime.engine.DeepSpeedEngine.backward:
+      - ast-v1:4778614e9d24e2932bea51d5388ec5db42b825b30df4d3d37a73c624c775377e
+  accuracy_only: false
 optimization_modules:
 - turbo_physai.optimizations.models.alpamayo2.catalog

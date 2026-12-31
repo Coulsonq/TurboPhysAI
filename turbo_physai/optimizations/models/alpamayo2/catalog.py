@@ -290,3 +290,50 @@ KV_PACING = group(
         runtime_condition="turbo_physai.optimizations.models.alpamayo2.kv_pacing.zero3_condition",
     ),
 )
+
+
+OPTIMIZER_OVERLAP = group(
+    "alpamayo2.optimizer_overlap",
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine._configure_optimizer",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.optimizer_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._prepare_sub_group",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.prepare_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.deferred_group",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3.unscale_and_clip_grads",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.clip_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.deferred_group",
+    ),
+    wrap(
+        target="deepspeed.runtime.zero.stage3.DeepSpeedZeroOptimizer_Stage3._reassign_or_swap_out_partitioned_parameters",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.assign_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.deferred_group",
+    ),
+    wrap(
+        target="alpamayo2_sft.trainer.Alpamayo2SuperTrainer._maybe_log_save_evaluate",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.flush_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.flush_boundary",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile", "alpamayo2.moment_offload"),
+)
+
+
+MOMENT_PREFETCH = group(
+    "alpamayo2.moment_prefetch",
+    wrap(
+        target="turbo_physai.optimizations.models.alpamayo2.compile_main.CompileState.__init__",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.compile_state_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.stage1_only",
+    ),
+    wrap(
+        target="deepspeed.runtime.engine.DeepSpeedEngine.backward",
+        replacement="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.backward_wrapper",
+        runtime_condition="turbo_physai.optimizations.models.alpamayo2.optimizer_overlap.prefetch_boundary",
+    ),
+    depends_on=("alpamayo2.zero3_module_compile", "alpamayo2.moment_offload"),
+)
